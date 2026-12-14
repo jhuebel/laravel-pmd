@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Jhuebel\Pmd\Render;
 
 use Jhuebel\Pmd\Document\PmdDocument;
+use Jhuebel\Pmd\Style\NumberFormat;
 use Jhuebel\Pmd\Support\Attributes;
 
 /**
@@ -16,6 +17,9 @@ use Jhuebel\Pmd\Support\Attributes;
  *  - heading_offset (int, 0): added to every heading level, up to h6
  *  - allowed_schemes (list<string>, http https mailto tel): other link schemes lose their href
  *  - page_ref_label (string, "→"): text of a page reference, which has no page number without layout
+ *  - style ('auto'|true|false, 'auto'): write the document's style section as scoped CSS in a `<style>`
+ *    element and show typed numbers as the style says. 'auto' does so when the file has a style section;
+ *    true also does it for a file without one, using the default stylesheet. Needs `wrap`.
  */
 final class HtmlRenderer
 {
@@ -24,6 +28,8 @@ final class HtmlRenderer
     private PmdDocument $doc;
     /** @var array<string,string> */
     private array $form = [];
+    /** @var array<string,array<string,mixed>> computed style of cells by "line:column" when style is on */
+    private array $cellStyle = [];
 
     /** @param array<string,mixed> $options */
     public function __construct(array $options = [])
@@ -33,6 +39,7 @@ final class HtmlRenderer
             'heading_offset' => 0,
             'allowed_schemes' => ['http', 'https', 'mailto', 'tel'],
             'page_ref_label' => '→',
+            'style' => 'auto',
         ];
     }
 
@@ -40,12 +47,36 @@ final class HtmlRenderer
     {
         $this->doc = $doc;
         $this->form = $doc->formValues();
+        $this->cellStyle = [];
+        $css = $this->styleCss($doc);
         $html = $this->blocks($doc->blocks(), null);
         if (!$this->options['wrap']) {
             return $html;
         }
         $lang = $doc->language();
-        return '<div class="pmd"' . ($lang !== null ? ' lang="' . $this->e($lang) . '"' : '') . ">\n" . $html . "</div>\n";
+        return ($css !== '' ? "<style>\n" . $css . "</style>\n" : '') . '<div class="pmd"' . ($lang !== null ? ' lang="' . $this->e($lang) . '"' : '') . ">\n" . $html . "</div>\n";
+    }
+
+    /** CSS for the document's style section, or '' when style is off. */
+    private function styleCss(PmdDocument $doc): string
+    {
+        $mode = $this->options['style'];
+        if ($mode === false || ($mode === 'auto' && $doc->style === null)) {
+            return '';
+        }
+        try {
+            $sheet = $doc->style() ?? new \Jhuebel\Pmd\Style\Stylesheet();
+            $root = \Jhuebel\Pmd\Style\StyleResolver::forDocument($doc);
+            $css = (new \Jhuebel\Pmd\Style\CssTranslator($doc))->css($sheet);
+        } catch (\Jhuebel\Pmd\Exceptions\PmdException) {
+            return ''; // a bad style section: the document is still shown, unstyled
+        }
+        foreach ($root->walk() as $el) {
+            if (($el->info['number'] ?? false) && $el->line !== null) {
+                $this->cellStyle[$el->line . ':' . $el->info['column']] = $el->computed;
+            }
+        }
+        return $css;
     }
 
     /** @param list<array<string,mixed>> $blocks */
@@ -215,7 +246,12 @@ final class HtmlRenderer
             if (($align[$i] ?? null) !== null) {
                 $attr .= ' style="text-align:' . $align[$i] . '"';
             }
-            $out .= "<$tag$attr>" . $this->inlines($cell['c']) . "</$tag>";
+            $content = $this->inlines($cell['c']);
+            $computed = $this->cellStyle[$row['line'] . ':' . $i] ?? null;
+            if ($computed !== null && !$isTh) {
+                $content = $this->e(NumberFormat::forCell($cell['raw'], $computed));
+            }
+            $out .= "<$tag$attr>" . $content . "</$tag>";
         }
         return $out . "</tr>\n";
     }

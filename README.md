@@ -135,7 +135,9 @@ protected $casts = ['document' => AsPmd::class];   // text column <-> PmdDocumen
 | Formulas, checked with exact fractions (`wrong-value`, `bad-formula`) | yes |
 | Forms and comments, including quote matching | yes |
 | Layout section form (`bad-layout`, `unsupported-layout`) | yes |
-| Style section (CSS subset), page layout, `stale-layout`, `:page` numbers | **no**, this is the 0.2 layout draft |
+| 0.2 draft, style layer: CSS subset parser, selectors and cascade, default stylesheet, integer units, `@page` and margin boxes, page labels, number display, fonts, images, form-field boxes | yes |
+| 0.2 draft, `bad-style`, `reserved-name`, `bad-font`, `unknown-asset`, `no-font`, `missing-glyph`, `unsupported-script`, `unknown-meta`, `nested-columns`, `bad-image` | yes, only for files with a style section |
+| 0.2 draft, layout engine: text shaping, line breaking, bidi, table sizing, pagination, columns, `stale-layout`, `overfull-*`, `unstable-reference` | **no** |
 | Signatures | kept, not interpreted (the spec reserves them) |
 
 The package is tested against the [spec repository's](https://github.com/portable-markdown/spec) own samples: every valid sample validates, and every file in `samples/invalid/` reports the error it is named after, except `stale-layout`.
@@ -146,6 +148,10 @@ To run the full-size samples yourself:
 git clone https://github.com/portable-markdown/spec
 PMD_SPEC_SAMPLES=$PWD/spec/samples vendor/bin/phpunit
 ```
+
+### The 0.2 style layer
+
+`Pmd::parse($text)->style()` returns the parsed style sheet (rules, `@font-face`, `@page`). The HTML renderer turns it into scoped CSS (option `'style' => 'auto'|true|false`), including embedded fonts, page size, margin boxes and formatted numbers. The classes in `Jhuebel\Pmd\Style` (`Length`, `StyleResolver`, `PageSetup`, `PageLabels`, `NumberFormat`, `FontInfo`, `ImageInfo`, `FormBoxes`) compute the values a layout engine needs, as integer units (1 unit = 1/1000 pt). The package does not lay out pages itself.
 
 ## Testing
 

@@ -22,6 +22,7 @@ final class PmdDocument implements Htmlable
 
     /** @var list<array<string,mixed>>|null */
     private ?array $blocks = null;
+    private ?\Jhuebel\Pmd\Style\Stylesheet $parsedStyle = null;
 
     /**
      * @param list<array{0: string, 1: string}> $meta entries in file order
@@ -169,6 +170,16 @@ final class PmdDocument implements Htmlable
     public function blocks(): array
     {
         return $this->blocks ??= (new BlockParser())->parse($this->body);
+    }
+
+    /**
+     * The parsed style section, or null when the file has none.
+     *
+     * @throws \Jhuebel\Pmd\Exceptions\PmdException `bad-style`
+     */
+    public function style(): ?\Jhuebel\Pmd\Style\Stylesheet
+    {
+        return $this->style === null ? null : ($this->parsedStyle ??= (new \Jhuebel\Pmd\Style\CssParser())->parse($this->style));
     }
 
     /** @return list<array<string,mixed>> */

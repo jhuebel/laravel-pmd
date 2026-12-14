@@ -85,6 +85,8 @@ final class Validator
         $this->form($doc);
         $this->commentRules($comments);
         array_push($this->errors, ...(new LayoutChecker())->check($doc));
+        // The checks of the style section (PMD 0.2 draft) apply to files that have one.
+        array_push($this->errors, ...(new StyleChecker())->check($doc));
 
         return $this->errors;
     }
