@@ -30,7 +30,7 @@ lang: en
 
 ## Requirements
 
-PHP 8.2+, Laravel 11 or 12.
+PHP 8.2+ and Laravel 12. (Laravel 11 is not supported: it is past its security-support window and every release has a published advisory.)
 
 ## Installation
 
